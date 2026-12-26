@@ -70,33 +70,43 @@ export function InventoryTasksPanel({
   async function createTask(e: React.FormEvent) {
     e.preventDefault();
     if (!fields[0]) return;
-    await apiPost("/tasks", {
-      field_id: fields[0].id,
-      crop_cycle_id: cycles[0]?.id ?? null,
-      title: taskTitle,
-      due_date: new Date().toISOString().slice(0, 10),
-      estimated_hours: 3,
-      hourly_rate: 22,
-    });
-    setTaskTitle("");
-    onRefresh();
+    setError("");
+    try {
+      await apiPost("/tasks", {
+        field_id: fields[0].id,
+        crop_cycle_id: cycles[0]?.id ?? null,
+        title: taskTitle,
+        due_date: new Date().toISOString().slice(0, 10),
+        estimated_hours: 3,
+        hourly_rate: 22,
+      });
+      setTaskTitle("");
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create task");
+    }
   }
 
   async function completeTask(task: WorkerTask) {
-    if (offlineMode) {
-      await enqueueMutation("task_status", {
-        task_id: task.id,
+    setError("");
+    try {
+      if (offlineMode) {
+        await enqueueMutation("task_status", {
+          task_id: task.id,
+          status: "completed",
+          actual_hours: task.estimated_hours,
+        });
+        onRefresh();
+        return;
+      }
+      await apiPatch(`/tasks/${task.id}`, {
         status: "completed",
         actual_hours: task.estimated_hours,
       });
       onRefresh();
-      return;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to complete task");
     }
-    await apiPatch(`/tasks/${task.id}`, {
-      status: "completed",
-      actual_hours: task.estimated_hours,
-    });
-    onRefresh();
   }
 
   return (

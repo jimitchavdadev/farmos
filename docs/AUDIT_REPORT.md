@@ -1,0 +1,6 @@
+# Audit Report — FarmOS
+
+- **Repository**: `/home/zoro/Roger/Projects/All-Stack/Agriculture/farmos`
+- **Branch**: `audit/remediation` (branched from `dev`)
+- **Initial Condition**: FastAPI + SQLAlchemy async + React 19 + IndexedDB offline-queue app with several critical/high defects: zero farm-ownership authorization (any user could read/mutate any farm), public `"owner"` role self-registration, RBAC bypass in `/sync/batch` (`worker` could insert expenses), IndexedDB data loss in `App.tsx` (`clearMutations` ran even when `res.errors` was non-empty), divergence between online and offline sync business rules, unhandled `TypeError` 500 on malformed GeoJSON coordinates, unvalidated `cycle.field_id == field.id` on `/harvests`, silent `try/catch` omissions in React panels, and mobile horizontal overflow.
+- **Final Condition**: Added `verify_farm_access` ownership guards and `GET /farms` scoping, blocked `"owner"` self-registration, enforced RBAC & business-rule parity in `sync_service.py` with per-mutation `flush()`, fixed `geo_service.py` error handling, fixed IndexedDB partial-sync retention and React error banners, fixed mobile `.card` overflow, and verified against PostgreSQL 16 + Chromium E2E.

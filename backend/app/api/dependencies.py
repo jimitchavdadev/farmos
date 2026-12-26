@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
-from app.models.user import User
+from app.models.user import Farm, User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -41,3 +41,12 @@ def require_roles(*allowed_roles: str):
         return user
 
     return role_guard
+
+
+async def verify_farm_access(db: AsyncSession, farm_id: int, user: User) -> Farm:
+    farm = await db.get(Farm, farm_id)
+    if not farm:
+        raise HTTPException(status_code=404, detail="Farm not found")
+    if user.role in ("owner", "manager") and farm.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Not authorized for this farm")
+    return farm

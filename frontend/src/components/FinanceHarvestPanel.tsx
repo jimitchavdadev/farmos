@@ -29,9 +29,11 @@ export function FinanceHarvestPanel({
   const [category, setCategory] = useState("machinery");
   const [qtyKg, setQtyKg] = useState("12000");
   const [cycleId, setCycleId] = useState(cycles[0]?.id ?? 0);
+  const [error, setError] = useState("");
 
   async function addExpense(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
     const payload = {
       farm_id: farmId,
       field_id: fields[0]?.id ?? null,
@@ -40,20 +42,25 @@ export function FinanceHarvestPanel({
       amount: Number(amount),
       incurred_at: new Date().toISOString().slice(0, 10),
     };
-    if (offlineMode) {
-      await enqueueMutation("expense", payload);
-    } else {
-      await apiPost("/expenses", payload);
+    try {
+      if (offlineMode) {
+        await enqueueMutation("expense", payload);
+      } else {
+        await apiPost("/expenses", payload);
+      }
+      setDesc("");
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to log expense");
     }
-    setDesc("");
-    onRefresh();
   }
 
   async function recordHarvest(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
     const activeCycle = cycles.find((c) => c.id === Number(cycleId || cycles[0]?.id));
     if (!activeCycle) return;
-    await apiPost("/harvests", {
+    const payload = {
       crop_cycle_id: activeCycle.id,
       field_id: activeCycle.field_id,
       quantity_kg: Number(qtyKg),
@@ -62,12 +69,22 @@ export function FinanceHarvestPanel({
       unit_price: 0.48,
       storage_lot: "SILO-MAIN",
       harvested_at: new Date().toISOString().slice(0, 10),
-    });
-    onRefresh();
+    };
+    try {
+      if (offlineMode) {
+        await enqueueMutation("harvest", payload);
+      } else {
+        await apiPost("/harvests", payload);
+      }
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to record harvest");
+    }
   }
 
   return (
     <div style={{ display: "grid", gap: "1rem" }}>
+      {error ? <div role="alert" className="error-banner">{error}</div> : null}
       {performance ? (
         <section className="card">
           <h2 style={{ marginTop: 0 }}>Field Profitability Breakdown</h2>

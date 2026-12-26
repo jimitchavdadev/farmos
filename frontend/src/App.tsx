@@ -26,21 +26,27 @@ export function App() {
   const [pendingCount, setPendingCount] = useState(0);
   const [offlineMode, setOfflineMode] = useState(false);
   const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
   const [farmName, setFarmName] = useState("");
 
   const refresh = useCallback(async () => {
+    setError("");
     const pending = await getPendingMutations();
     setPendingCount(pending.length);
     if (!getToken()) return;
-    const data = await fetchWorkspaceData();
-    setFarms(data.farms);
-    setFields(data.fields);
-    setCycles(data.cycles);
-    setInputs(data.inputs);
-    setTasks(data.tasks);
-    setExpenses(data.expenses);
-    setHarvests(data.harvests);
-    setPerf(data.performance);
+    try {
+      const data = await fetchWorkspaceData();
+      setFarms(data.farms);
+      setFields(data.fields);
+      setCycles(data.cycles);
+      setInputs(data.inputs);
+      setTasks(data.tasks);
+      setExpenses(data.expenses);
+      setHarvests(data.harvests);
+      setPerf(data.performance);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load FarmOS workspace");
+    }
   }, []);
 
   useEffect(() => {
@@ -49,19 +55,38 @@ export function App() {
   }, [refresh]);
 
   async function handleFlushSync() {
+    setError("");
     const pending = await getPendingMutations();
     if (!pending.length) return;
-    const res = await syncBatch(pending);
-    await clearMutations(pending.map((m) => m.client_mutation_id));
-    setNotice(`Synced ${res.applied} mutations (${res.duplicates_skipped} duplicates skipped).`);
-    await refresh();
+    try {
+      const res = await syncBatch(pending);
+      const failedIds = new Set(res.errors.map((e) => e.split(":")[0]?.trim()));
+      const succeededIds = pending
+        .map((m) => m.client_mutation_id)
+        .filter((id) => !failedIds.has(id));
+      if (succeededIds.length > 0) {
+        await clearMutations(succeededIds);
+      }
+      if (res.errors.length > 0) {
+        setError(`Sync partially failed (${res.errors.length} errors): ${res.errors.join("; ")}`);
+      }
+      setNotice(`Synced ${res.applied} mutations (${res.duplicates_skipped} duplicates skipped).`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Offline sync failed");
+    }
   }
 
   async function handleCreateFirstFarm(e: React.FormEvent) {
     e.preventDefault();
-    await apiPost("/farms", { name: farmName, region: "Central Valley" });
-    setFarmName("");
-    await refresh();
+    setError("");
+    try {
+      await apiPost("/farms", { name: farmName, region: "Central Valley" });
+      setFarmName("");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create farm");
+    }
   }
 
   if (!user) return <AuthPanel onAuthenticated={(u) => { setUser(u); refresh(); }} />;
@@ -93,6 +118,7 @@ export function App() {
       </header>
 
       <main id="main-content">
+        {error ? <div role="alert" className="error-banner">{error}</div> : null}
         {notice ? <div role="status" className="ok-banner">{notice}</div> : null}
 
         {!activeFarm ? (

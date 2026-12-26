@@ -35,7 +35,11 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     user = await db.scalar(select(User).where(User.email == form_data.username))
-    if not user or not verify_password(form_data.password, user.password_hash):
+    if (
+        not user
+        or not user.is_active
+        or not verify_password(form_data.password, user.password_hash)
+    ):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = create_access_token(subject=str(user.id), role=user.role)
     return TokenResponse(access_token=token, user=UserRead.model_validate(user))
@@ -49,9 +53,12 @@ async def read_me(current_user: User = Depends(get_current_user)) -> User:
 @router.get("/farms", response_model=list[FarmRead])
 async def list_farms(
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> list[Farm]:
-    return list((await db.scalars(select(Farm).order_by(Farm.id))).all())
+    stmt = select(Farm).order_by(Farm.id)
+    if current_user.role in ("owner", "manager"):
+        stmt = stmt.where(Farm.owner_id == current_user.id)
+    return list((await db.scalars(stmt)).all())
 
 
 @router.post("/farms", response_model=FarmRead, status_code=status.HTTP_201_CREATED)

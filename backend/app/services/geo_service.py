@@ -6,7 +6,10 @@ from shapely.geometry import shape
 
 def compute_polygon_metrics(boundary_geojson: dict[str, Any]) -> tuple[float, float, float]:
     """Compute area in hectares and centroid (lat, lng) from a GeoJSON Polygon."""
-    geom = shape(boundary_geojson)
+    try:
+        geom = shape(boundary_geojson)
+    except Exception as exc:
+        raise ValueError("Invalid polygon geometry") from exc
     if not geom.is_valid or geom.is_empty:
         raise ValueError("Invalid polygon geometry")
 
