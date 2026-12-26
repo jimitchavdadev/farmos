@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import get_current_user, require_roles, verify_farm_access
 from app.core.database import get_db
 from app.models.field import CropCycle, Field
 from app.models.finance import Expense, HarvestRecord
-from app.models.user import Farm, User
+from app.models.user import User
 from app.schemas.finance import (
     ExpenseCreate,
     ExpenseRead,
@@ -37,10 +37,9 @@ async def list_expenses(
 async def create_expense(
     payload: ExpenseCreate,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(require_roles("owner", "manager")),
+    current_user: User = Depends(require_roles("owner", "manager")),
 ) -> Expense:
-    if not await db.get(Farm, payload.farm_id):
-        raise HTTPException(status_code=404, detail="Farm not found")
+    await verify_farm_access(db, payload.farm_id, current_user)
     expense = Expense(**payload.model_dump(), source_ref="manual")
     db.add(expense)
     await db.commit()
@@ -72,6 +71,8 @@ async def create_harvest(
     field = await db.get(Field, payload.field_id)
     if not cycle or not field:
         raise HTTPException(status_code=404, detail="Crop cycle or field not found")
+    if cycle.field_id != field.id:
+        raise HTTPException(status_code=400, detail="Crop cycle does not belong to this field")
     harvest = HarvestRecord(**payload.model_dump())
     db.add(harvest)
     cycle.stage = "harvested"
@@ -87,10 +88,9 @@ async def get_farm_performance(
     farm_id: int,
     refresh: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
-    if not await db.get(Farm, farm_id):
-        raise HTTPException(status_code=404, detail="Farm not found")
+    await verify_farm_access(db, farm_id, current_user)
     return await compute_farm_performance(db, farm_id, use_cache=not refresh)
 
 
@@ -98,6 +98,6 @@ async def get_farm_performance(
 async def sync_offline_batch(
     payload: SyncBatchRequest,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> SyncBatchResult:
-    return await process_sync_batch(db, payload)
+    return await process_sync_batch(db, payload, current_user)

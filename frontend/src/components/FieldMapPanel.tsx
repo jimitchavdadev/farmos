@@ -68,7 +68,7 @@ export function FieldMapPanel({ farmId, fields, onRefresh }: Props) {
   return (
     <div className="two-col">
       <section className="card" aria-label="GeoJSON Field Map">
-        <h2 style={{ marginTop: 0 }}>Field Parcel Map (PostGIS GeoJSON)</h2>
+        <h2 style={{ marginTop: 0 }}>Field Parcel Map (GeoJSON)</h2>
         {fields.length === 0 ? (
           <p className="muted">No fields registered yet. Add a parcel boundary to inspect hectares.</p>
         ) : (

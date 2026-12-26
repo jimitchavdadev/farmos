@@ -34,6 +34,8 @@ async def rate_limit_middleware(request: Request, call_next):
     if settings.app_env != "test":
         client_ip = request.client.host if request.client else "unknown"
         now = time.monotonic()
+        if len(_rate_buckets) > 4096:
+            _rate_buckets.clear()
         window = [ts for ts in _rate_buckets[client_ip] if now - ts < 60.0]
         if len(window) >= settings.rate_limit_per_minute:
             return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
