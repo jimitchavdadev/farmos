@@ -42,10 +42,15 @@ export function CropCalendarPanel({ fields, cycles, onRefresh }: Props) {
   }
 
   async function advanceStage(cycle: CropCycle) {
-    const idx = STAGES.indexOf(cycle.stage);
-    const next = STAGES[Math.min(idx + 1, STAGES.length - 1)];
-    await apiPatch(`/crop-cycles/${cycle.id}/stage`, { stage: next });
-    onRefresh();
+    setError("");
+    try {
+      const idx = STAGES.indexOf(cycle.stage);
+      const next = STAGES[Math.min(idx + 1, STAGES.length - 1)];
+      await apiPatch(`/crop-cycles/${cycle.id}/stage`, { stage: next });
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not advance crop stage");
+    }
   }
 
   return (

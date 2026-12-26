@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import get_current_user, require_roles, verify_farm_access
 from app.core.database import get_db
 from app.models.field import Field
 from app.models.operations import InputItem, WorkerTask
-from app.models.user import Farm, User
+from app.models.user import User
 from app.schemas.operations import (
     InputItemCreate,
     InputItemRead,
@@ -37,10 +37,9 @@ async def list_inputs(
 async def create_input(
     payload: InputItemCreate,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(require_roles("owner", "manager", "agronomist")),
+    current_user: User = Depends(require_roles("owner", "manager", "agronomist")),
 ) -> InputItem:
-    if not await db.get(Farm, payload.farm_id):
-        raise HTTPException(status_code=404, detail="Farm not found")
+    await verify_farm_access(db, payload.farm_id, current_user)
     item = InputItem(**payload.model_dump())
     db.add(item)
     await db.commit()
