@@ -1,4 +1,4 @@
-import { chromium } from "/home/zoro/Roger/Projects/All-Stack/Agriculture/harvestpredict/frontend/node_modules/playwright/index.mjs";
+import { chromium } from 'playwright';
 
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || "/usr/bin/chromium";
 const browser = await chromium.launch({ executablePath, headless: true, args: ["--disable-gpu"] });
