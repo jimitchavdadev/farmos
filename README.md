@@ -131,3 +131,7 @@ cd frontend && npm ci && npm test && npm run build && npm run dev
 ## Contributing
 
 Branch from `dev`, keep all files under 200 lines (`bash scripts/check_line_limit.sh`), and ensure `ruff`, `pytest`, `vitest`, and `vite build` pass.
+
+## License
+
+Copyright 2026 Jimit Chavda. Licensed under the [Apache License, Version 2.0](LICENSE).
